@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f9fc">
+<meta name="description" content="自由观察四轴龙门实训台，逐段播放点位运动，在本地练习示教与工件搬运。">
+<title>AxisLab 3D · 四轴虚拟实训台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%23235af2'/%3E%3Cpath fill='white' d='M4 33 15 14h8L12 33zm11 0 11-19h8L23 33zm11 0 11-19h7L33 33z'/%3E%3C/svg%3E">
+<style>/* STYLE */</style>
+</head>
+<body>
+<header class="mast">
+  <div class="brand"><svg width="42" height="34" viewBox="0 0 46 34" fill="currentColor" aria-hidden="true"><path d="M0 30 14 4h8L8 30zm12 0L26 4h8L20 30zm12 0L38 4h8L32 30z"/></svg><b>AxisLab</b><span>3D</span></div>
+  <div class="name">四轴虚拟实训台</div>
+  <div class="grow"></div>
+  <span class="online"><i></i>离线仿真</span>
+  <button id="help" class="textbtn" title="操作指南（?）"><i data-icon="help" data-size="20"></i><span>操作指南</span></button>
+  <button id="full" class="iconbtn" title="全屏切换" aria-label="全屏切换"><i data-icon="expand" data-size="19"></i></button>
+  <span class="divider"></span>
+  <button id="stop" title="虚拟急停（Esc）"><i data-icon="stop" data-size="19"></i><span>急停</span></button>
+</header>
+<main>
+  <section id="scene" aria-label="3D 场景">
+    <canvas id="surface" aria-label="实训台三维模型，可拖动旋转和缩放"></canvas>
+    <div id="pins"></div>
+    <div class="tools views">
+      <i data-icon="cube" data-size="19"></i>
+      <select id="view" aria-label="切换视角">
+        <option value="iso">透视图</option><option value="front">正视图</option><option value="top">俯视图</option>
+        <option value="side">侧视图</option><option value="tool">跟随夹爪</option><option value="dial">转盘特写</option>
+        <option value="free" hidden>自由视角</option>
+      </select><i data-icon="down" data-size="15"></i>
+    </div>
+    <div class="tools switches">
+      <button data-toggle="labels" aria-label="轴标签" title="轴标签" aria-pressed="true"><i data-icon="points"></i></button>
+      <button data-toggle="trail" aria-label="夹爪轨迹" title="夹爪轨迹" aria-pressed="false"><i data-icon="trail" data-size="20"></i></button>
+      <button data-toggle="grid" aria-label="地面网格" title="地面网格" aria-pressed="true"><i data-icon="grid"></i></button>
+      <span></span>
+      <button id="homeView" aria-label="复原视角" title="复原视角（F）"><i data-icon="view" data-size="19"></i></button>
+    </div>
+    <svg class="compass" viewBox="0 0 88 88" aria-hidden="true"></svg>
+    <div class="gestures"><i data-icon="pointer" data-size="16"></i>左键旋转 <u></u>右键平移<u></u>滚轮缩放</div>
+    <div class="mobile-hint">拖动旋转　双指缩放与平移</div>
+    <div id="toast" role="status" hidden></div>
+    <div id="cover"><div class="loading"></div><b>正在装配实训台</b></div>
+  </section>
+  <aside>
+    <div class="sidehead"><h1>运动控制</h1><span id="status" role="status"><i></i><b>就绪</b></span></div>
+    <nav id="tabs" aria-label="控制模式">
+      <button data-mode="auto" aria-pressed="true"><i data-icon="auto" data-size="17"></i>自动</button>
+      <button data-mode="manual" aria-pressed="false"><i data-icon="hand" data-size="17"></i>手动</button>
+      <button data-mode="teach" aria-pressed="false"><i data-icon="teach" data-size="17"></i>示教</button>
+    </nav>
+    <section class="meters">
+      <div class="sectionhead"><h2>实时位置</h2><small>单位 · 脉冲</small></div>
+      <div id="axisList"></div>
+    </section>
+    <section id="autoPanel" class="modepanel">
+      <h2>运行程序</h2>
+      <div class="select">
+        <i data-icon="prog" data-size="18"></i>
+        <select id="program" aria-label="运行程序"><option value="cycle">四轴单轮试动</option><option value="carry">工件搬运</option><option value="sort">四件入库</option><option value="custom">我的示教</option></select>
+        <i data-icon="down" data-size="16"></i>
+      </div>
+      <div id="info"></div>
+      <div class="sectionhead speedtitle"><h2>播放速度</h2></div>
+      <div id="speeds" aria-label="播放速度">
+        <button data-speed="0.25">0.25×</button><button data-speed="0.5">0.5×</button><button data-speed="1" aria-pressed="true">1×</button><button data-speed="2">2×</button>
+      </div>
+    </section>
+    <section id="manualPanel" class="modepanel" hidden>
+      <div class="sectionhead"><h2>工件取放</h2><small id="held"></small></div>
+      <div class="select">
+        <i data-icon="target"></i><select id="slot" aria-label="选择工位"></select><i data-icon="down" data-size="16"></i>
+      </div>
+      <div class="pair"><button id="align">移至上方</button><button id="height">下降到位</button></div>
+      <button id="grab"><i data-icon="grip"></i><span>闭合夹爪</span></button>
+    </section>
+    <div class="footer">
+      <div id="autoActions"><button id="run" class="primary"></button><button id="reset" class="square" title="复位仿真（0）" aria-label="复位仿真"><i data-icon="reset" data-size="21"></i></button></div>
+      <div id="manualActions" hidden><button id="record" class="primary"><i data-icon="plus"></i>记录示教点</button><button id="clear" class="square" aria-label="复位仿真" title="复位仿真（0）"><i data-icon="reset" data-size="21"></i></button></div>
+      <button id="release" class="primary" hidden><i data-icon="reset"></i>解除急停并复位</button>
+    </div>
+  </aside>
+  <section class="timeline" aria-label="动作序列">
+    <div class="seqhead">
+      <h2 id="seqTitle">动作序列</h2><span id="counter">00 / 08</span>
+      <div class="grow"></div>
+      <button id="pickDrop" class="textbtn" hidden></button>
+      <div class="seqauto">
+        <div id="time"></div>
+        <button id="step" class="textbtn" title="单步执行（→）"><i data-icon="step" data-size="16"></i>单步执行</button>
+      </div>
+      <div class="seqteach" hidden>
+        <button id="import" class="textbtn"><i data-icon="upload" data-size="16"></i>导入</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <button id="export" class="textbtn"><i data-icon="save" data-size="16"></i>导出</button>
+        <button id="preview" class="textbtn"><i data-icon="play" data-size="15"></i>回放</button>
+      </div>
+    </div>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="拖动查看动作进度">
+    <div id="steps"></div>
+    <div id="stock" hidden></div>
+  </section>
+</main>
+<dialog id="guide">
+  <div class="sectionhead"><h1>操作指南</h1><button class="iconbtn" data-close aria-label="关闭"><i data-icon="close" data-size="21"></i></button></div>
+  <section><h2>自由观察</h2><p>拖动旋转，右键平移，滚轮缩放。触屏可双指缩放和平移。左上角能切换到夹爪跟随或转盘特写。按 <kbd>F</kbd> 复原视角。</p></section>
+  <section><h2>自动试动</h2><p>按 <kbd>空格</kbd> 播放或暂停，<kbd>→</kbd> 单步执行。拖动时间线或点选动作查看到位状态。原程序以启动位置为零点，X、Y 从正目标到负目标各跨 20000 脉冲，Z、R 各跨 10000 脉冲。</p></section>
+  <section><h2>手动与示教</h2><p>拖动轴滑块，或按住 <kbd>A</kbd> <kbd>D</kbd> 左右、<kbd>W</kbd> <kbd>S</kbd> 前后、<kbd>Q</kbd> <kbd>E</kbd> 升降、<kbd>J</kbd> <kbd>L</kbd> 旋转。点选工件或工位后依次使用“移至上方”“下降到位”“闭合夹爪”。按 <kbd>G</kbd> 开合夹爪。</p><p>用“记录示教点”保存当前四轴坐标和夹爪状态。在示教栏点选记录可调整顺序、覆盖或删除。回放从初始台面开始，低位横移会自动抬升。可导出 JSON 随时重用。</p></section>
+  <section><h2>自由取放</h2><p>在手动模式点选场景里的工件或下方工位，点击“一键取件”。夹爪抬起后选择空位，点击“一键放件”。也可在自动模式选择“四件入库”观察整个过程。切换到自动模式会重建初始台面。</p></section>
+  <section><h2>仿真边界</h2><p><kbd>Esc</kbd> 触发虚拟急停。复位会恢复工件和初始坐标，保留示教点。程序全程离线，无硬件接口。R 轴按转盘演示，尺寸、行程、角度、时间及避让规则仅用于教学，不能用于真实设备调试或安全验证。</p></section>
+</dialog>
+<dialog id="edit">
+  <div class="sectionhead"><h1 id="editTitle">示教点</h1><button class="iconbtn" data-close aria-label="关闭"><i data-icon="close" data-size="20"></i></button></div>
+  <p id="editText"></p><div class="pair"><button id="earlier"><i data-icon="moveUp"></i>前移</button><button id="later"><i data-icon="moveDown"></i>后移</button></div>
+  <button id="replace">用当前姿态覆盖</button><div class="pair"><button id="remove"><i data-icon="bin"></i>删除此点</button><button id="discard">清空全部</button></div>
+</dialog>
+<dialog id="confirm"><h1 id="question"></h1><p id="details"></p><div class="pair"><button data-close>取消</button><button id="yes" class="primary">确认</button></div></dialog>
+<script>/* SCRIPT */</script>
+<!-- LICENSE -->
+</body></html>

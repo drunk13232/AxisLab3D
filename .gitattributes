@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.webp binary
+*.gif binary
+*.jpg binary
+*.mp4 binary
+docs/index.html linguist-generated=true
